@@ -1,0 +1,31 @@
+{
+  "name": "uatp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "UATP - Universal API Testing Platform: compare the same API across two base URLs",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "node --run dev:api & node --run dev:web & wait",
+    "dev:api": "npm run dev -w @uatp/api",
+    "dev:web": "npm run dev -w @uatp/web",
+    "build": "npm run build -w @uatp/web",
+    "start": "npm run start -w @uatp/api",
+    "mock": "node --env-file-if-exists=.env scripts/mock-servers.ts",
+    "typecheck": "tsc -p tsconfig.json && tsc -p apps/web/tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "verify": "npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "info": { "name": "Lending APIs", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json" },
+  "variable": [
+    { "key": "baseUrl", "value": "https://old.example.com" },
+    { "key": "version", "value": "v1" },
+    { "key": "disabledVar", "value": "x", "disabled": true }
+  ],
+  "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}" }] },
+  "item": [
+    {
+      "name": "Customer",
+      "variable": [{ "key": "customerId", "value": "C-9" }],
+      "item": [
+        {
+          "name": "Details",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('ok', () => {})"] } }],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-Disabled", "value": "1", "disabled": true }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/{{version}}/customers/:id?expand=true&skip=1",
+              "host": ["{{baseUrl}}"],
+              "path": ["{{version}}", "customers", ":id"],
+              "query": [
+                { "key": "expand", "value": "true" },
+                { "key": "skip", "value": "1", "disabled": true }
+              ],
+              "variable": [{ "key": "id", "value": "{{customerId}}" }]
+            }
+          }
+        },
+        {
+          "name": "Nested",
+          "auth": { "type": "noauth" },
+          "item": [
+            {
+              "name": "Update profile",
+              "request": {
+                "method": "PATCH",
+                "header": [],
+                "body": { "mode": "raw", "raw": "{\"name\":\"{{name}}\"}", "options": { "raw": { "language": "json" } } },
+                "url": "https://legacy-host.example.com/v1/profile"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Loans",
+      "item": [
+        {
+          "name": "Create loan",
+          "request": {
+            "method": "POST",
+            "auth": { "type": "apikey", "apikey": [{ "key": "key", "value": "X-Api-Key" }, { "key": "value", "value": "{{apiKey}}" }, { "key": "in", "value": "header" }] },
+            "body": { "mode": "urlencoded", "urlencoded": [{ "key": "amount", "value": "1000" }, { "key": "note", "value": "a b&{{ref}}" }] },
+            "url": { "raw": "{{baseUrl}}/v1/loans", "host": ["{{baseUrl}}"], "path": ["v1", "loans"] }
+          }
+        },
+        {
+          "name": "Upload docs",
+          "request": { "method": "POST", "body": { "mode": "formdata", "formdata": [{ "key": "file", "type": "file" }] }, "url": "{{baseUrl}}/v1/docs" }
+        },
+        {
+          "name": "Options call",
+          "request": { "method": "OPTIONS", "url": "{{baseUrl}}/v1/loans" }
+        },
+        {
+          "name": "Basic auth",
+          "request": {
+            "method": "GET",
+            "auth": { "type": "basic", "basic": [{ "key": "username", "value": "user" }, { "key": "password", "value": "pass" }] },
+            "url": "{{baseUrl}}/v1/basic"
+          }
+        },
+        {
+          "name": "GraphQL",
+          "request": {
+            "method": "POST",
+            "body": { "mode": "graphql", "graphql": { "query": "{ loans { id } }", "variables": "{\"first\": 2}" } },
+            "url": "{{baseUrl}}/graphql"
+          }
+        }
+      ]
+    }
+  ]
+}

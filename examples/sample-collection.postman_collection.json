@@ -1,0 +1,51 @@
+{
+  "info": {
+    "name": "UATP sample collection",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "https://old-host.example.com" },
+    { "key": "customerId", "value": "C-1001" }
+  ],
+  "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+  "item": [
+    {
+      "name": "Health",
+      "request": { "method": "GET", "url": "{{baseUrl}}/v1/health", "auth": { "type": "noauth" } }
+    },
+    {
+      "name": "Customer",
+      "item": [
+        {
+          "name": "Customer details",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/v1/customer/details?customerId={{customerId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "customer", "details"],
+              "query": [{ "key": "customerId", "value": "{{customerId}}" }]
+            }
+          }
+        },
+        {
+          "name": "Customer search",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": { "mode": "raw", "raw": "{\n  \"mobile\": \"9876543210\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": { "raw": "{{baseUrl}}/v1/customer/search", "host": ["{{baseUrl}}"], "path": ["v1", "customer", "search"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Diagnostics",
+      "item": [
+        { "name": "Slow endpoint", "request": { "method": "GET", "url": "{{baseUrl}}/v1/slow" } },
+        { "name": "Legacy endpoint", "request": { "method": "GET", "url": "{{baseUrl}}/v1/legacy" } }
+      ]
+    }
+  ]
+}

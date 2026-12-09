@@ -1,0 +1,13 @@
+{
+  "name": "@uatp/report-engine",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@uatp/core": "*",
+    "@uatp/security": "*"
+  }
+}

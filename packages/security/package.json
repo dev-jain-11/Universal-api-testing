@@ -1,0 +1,13 @@
+{
+  "name": "@uatp/security",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./write-policy": "./src/write-policy.ts"
+  },
+  "dependencies": {
+    "@uatp/core": "*"
+  }
+}

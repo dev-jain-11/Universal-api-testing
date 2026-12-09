@@ -1,0 +1,14 @@
+{
+  "name": "@uatp/request-engine",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@uatp/core": "*",
+    "@uatp/security": "*",
+    "undici": "^8.14.1"
+  }
+}

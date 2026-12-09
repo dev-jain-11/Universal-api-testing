@@ -1,0 +1,22 @@
+{
+  "name": "@uatp/api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --env-file-if-exists=../../.env --watch src/server.ts",
+    "start": "NODE_ENV=production node --env-file-if-exists=../../.env src/server.ts"
+  },
+  "dependencies": {
+    "@fastify/static": "^11.0.0",
+    "@uatp/collection-parser": "*",
+    "@uatp/comparison-engine": "*",
+    "@uatp/core": "*",
+    "@uatp/report-engine": "*",
+    "@uatp/request-engine": "*",
+    "@uatp/security": "*",
+    "fastify": "^5.12.8",
+    "undici": "^8.14.1",
+    "zod": "^4.6.7"
+  }
+}
