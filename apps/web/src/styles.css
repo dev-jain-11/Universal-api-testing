@@ -111,3 +111,7 @@ button.icon { border: 0; background: none; font-size: 18px; line-height: 1; padd
 .actions .grow-left { margin-right: auto; }
 .request-row .edit-btn { padding: 2px 10px; font-size: 12px; }
 .flag-info { background: #e0f2fe; color: #075985; }
+.curl-import { margin: 6px 0; }
+.curl-box { border: 1px dashed var(--border); border-radius: 8px; padding: 10px; background: #fafbfc; margin: 6px 0; }
+.curl-notice.ok { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; padding: 6px 12px; border-radius: 6px; margin: 6px 0; }
+.curl-notice ul, .error-box ul { margin: 4px 0 2px; padding-left: 18px; }

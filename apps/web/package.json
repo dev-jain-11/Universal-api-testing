@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@uatp/collection-parser": "*",
     "@uatp/comparison-engine": "*",
     "@uatp/core": "*",
     "@uatp/security": "*",

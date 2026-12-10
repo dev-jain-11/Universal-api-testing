@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Execution } from '@uatp/core';
+import { parseCurl } from '@uatp/collection-parser';
 import { buildApp } from '../../apps/api/src/app.ts';
 import { loadConfig } from '../../apps/api/src/config/env.ts';
 import { json, startMockServer, type MockServer } from '../helpers/mock-server.ts';
@@ -217,6 +218,20 @@ describe('executions', () => {
       expect(body).not.toContain('ABCPV1234K');
     }
     expect((await app.inject({ method: 'GET', url: '/api/executions/nope/report.json' })).statusCode).toBe(404);
+  });
+
+  it('runs a request imported from a cURL command against both environments', async () => {
+    const parsed = parseCurl(
+      `curl '${envA.url}/k8s/v1/customer/details?customerId=C-55' -H 'accept: application/json' -H 'authorization: Bearer from-curl' --compressed`,
+      { baseUrls: [`${envA.url}/k8s`, `${envB.url}/kjs`] },
+    );
+    if (!parsed.ok) throw new Error(parsed.error);
+    const execution = await runExecution({ requests: [{ id: 'curl-1', name: 'from curl', ...parsed.request }] });
+    expect(execution.results[0]?.comparison.bodyDifferences.map((d) => d.path)).toEqual(['data.customer.status']);
+    expect(envA.requests.at(-1)?.url).toBe('/k8s/v1/customer/details?customerId=C-55');
+    expect(envB.requests.at(-1)?.url).toBe('/kjs/v1/customer/details?customerId=C-55');
+    // Environment auth still overrides the token pasted in the cURL command.
+    expect(envB.requests.at(-1)?.headers.authorization).toBe('Bearer token-B-secret');
   });
 
   it('lists executions', async () => {

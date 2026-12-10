@@ -1,10 +1,16 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import type { CurlRequest } from '@uatp/collection-parser/curl';
+import { useCurlImport } from '../hooks/useCurlImport';
+import { curlToEditForm } from '../services/curl-import';
+import { CurlImport } from './CurlImport';
 import { applyEdit, toEditForm, type EditableBodyMode, type RequestEditForm } from '../services/request-editor';
 import { HTTP_METHODS, type HttpMethod, type ParsedRequestView } from '../types';
 import { KeyValueEditor } from './KeyValueEditor';
 
 interface Props {
   request: ParsedRequestView;
+  /** Environment base URLs, used to strip a matching base path from pasted cURL URLs. */
+  baseUrls: readonly string[];
   onSave: (updated: ParsedRequestView) => void;
   onReset: () => void;
   onCancel: () => void;
@@ -18,10 +24,15 @@ const BODY_MODES: Array<[EditableBodyMode, string]> = [
 ];
 
 /** Edits an imported request before it is sent for comparison. Edits stay in the browser. */
-export function RequestEditor({ request, onSave, onReset, onCancel }: Props) {
+export function RequestEditor({ request, baseUrls, onSave, onReset, onCancel }: Props) {
   const [form, setForm] = useState<RequestEditForm>(() => toEditForm(request));
   const [error, setError] = useState<string | null>(null);
   const update = (patch: Partial<RequestEditForm>) => setForm((f) => ({ ...f, ...patch }));
+  const applyCurl = useCallback((curl: CurlRequest) => {
+    setForm((f) => curlToEditForm(f, curl));
+    setError(null);
+  }, []);
+  const curl = useCurlImport(baseUrls, applyCurl);
 
   const save = () => {
     const result = applyEdit(request, form);
@@ -44,8 +55,15 @@ export function RequestEditor({ request, onSave, onReset, onCancel }: Props) {
           <select value={form.method} onChange={(e) => update({ method: e.target.value as HttpMethod })}>
             {HTTP_METHODS.map((m) => <option key={m}>{m}</option>)}
           </select>
-          <input className="grow mono" value={form.path} placeholder="/v1/customer/details" onChange={(e) => update({ path: e.target.value })} />
+          <input
+            className="grow mono"
+            value={form.path}
+            placeholder="/v1/customer/details — or paste a cURL command"
+            onPaste={curl.onPaste}
+            onChange={(e) => update({ path: e.target.value })}
+          />
         </div>
+        <CurlImport notice={curl.notice} onImport={curl.importText} onDismiss={curl.clearNotice} />
         <p className="muted small">
           Path is relative to each environment's base URL. Use <code>{'{{name}}'}</code> for variables.
           {form.method !== 'GET' && ' Write methods still require approval before they run.'}

@@ -1,10 +1,13 @@
 import type { ApiRequestSpec, HttpMethod, KeyValue } from '../types';
 
+export type ManualBodyMode = 'json' | 'text' | 'urlencoded';
+
 export interface ManualRequestForm {
   method: HttpMethod;
   path: string;
   headers: KeyValue[];
   query: KeyValue[];
+  bodyMode: ManualBodyMode;
   body: string;
 }
 
@@ -13,6 +16,7 @@ export const emptyManualForm = (): ManualRequestForm => ({
   path: '/v1/customer/details',
   headers: [{ key: 'Accept', value: 'application/json', enabled: true }],
   query: [],
+  bodyMode: 'json',
   body: '',
 });
 
@@ -28,7 +32,7 @@ export function buildManualSpec(form: ManualRequestForm): BuildResult {
     return { ok: false, error: 'Enter a path relative to the base URL (e.g. /v1/customer/details), not a full URL' };
   }
   const bodyText = form.body.trim();
-  if (bodyText && form.method !== 'GET') {
+  if (bodyText && form.method !== 'GET' && form.bodyMode === 'json') {
     // Allow {{variables}} inside JSON by validating with placeholders substituted.
     try {
       JSON.parse(bodyText.replace(/"?\{\{[^{}]+\}\}"?/g, '"__var__"'));
@@ -45,7 +49,7 @@ export function buildManualSpec(form: ManualRequestForm): BuildResult {
       path: path.startsWith('/') ? path : `/${path}`,
       headers: cleanRows(form.headers),
       query: cleanRows(form.query),
-      body: bodyText && form.method !== 'GET' ? { mode: 'json', content: bodyText } : { mode: 'none', content: '' },
+      body: bodyText && form.method !== 'GET' ? { mode: form.bodyMode, content: bodyText } : { mode: 'none', content: '' },
     },
   };
 }

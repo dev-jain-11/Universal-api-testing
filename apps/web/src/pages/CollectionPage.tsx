@@ -25,6 +25,7 @@ export function CollectionPage({ settings, collection, onCollection, onExecution
   const [pendingIssues, setPendingIssues] = useState<WriteApprovalIssue[] | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const editing = collection?.requests.find((r) => r.id === editingId) ?? null;
+  const baseUrls = useMemo(() => [settings.environmentA.baseUrl, settings.environmentB.baseUrl], [settings]);
 
   const updateRequest = (updated: ParsedRequestView) => {
     if (collection) onCollection({ ...collection, requests: replaceRequest(collection.requests, updated) });
@@ -169,6 +170,7 @@ export function CollectionPage({ settings, collection, onCollection, onExecution
         <RequestEditor
           key={editing.id}
           request={editing}
+          baseUrls={baseUrls}
           onSave={updateRequest}
           onReset={() => updateRequest(resetRequest(editing))}
           onCancel={() => setEditingId(null)}
