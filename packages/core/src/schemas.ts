@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { HTTP_METHODS } from './types.ts';
+import { DATABASE_SSL_MODES, HTTP_METHODS } from './types.ts';
 
 const MAX_TEXT = 1_000_000;
 
@@ -81,3 +81,43 @@ export const executionRequestSchema = z.object({
     .default({}),
 });
 export type ExecutionRequestInput = z.infer<typeof executionRequestSchema>;
+
+// ---- Data sources (database connections) ----
+
+/** Hostname (RFC 1123 labels), IPv4 literal or bracket-less IPv6 literal. No paths, ports, credentials or spaces. */
+const HOSTNAME_RE = /^(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\.?$/;
+const IPV6_RE = /^[0-9A-Fa-f:.]{2,45}$/;
+/** PostgreSQL identifiers are limited to 63 bytes; allow the characters real deployments use. */
+const PG_DATABASE_RE = /^[A-Za-z0-9_][A-Za-z0-9_$.-]{0,62}$/;
+/** Also allows `@` for managed services that use `user@server` login names. */
+const PG_USER_RE = /^[A-Za-z0-9_][A-Za-z0-9_$.@-]{0,62}$/;
+
+const hostSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(1, 'Host is required')
+  .refine((h) => HOSTNAME_RE.test(h) || (h.includes(':') && IPV6_RE.test(h)), 'Enter a hostname or IP address only (no scheme, port or path)');
+
+/** SSH jumpbox (bastion). Password authentication only for now. */
+export const sshTunnelInputSchema = z.object({
+  host: hostSchema,
+  port: z.coerce.number().int('Port must be a whole number').min(1).max(65535).default(22),
+  username: z.string().trim().regex(/^[A-Za-z0-9_][A-Za-z0-9_.@-]{0,63}$/, 'Invalid SSH username'),
+  password: z.string().min(1, 'Jumpbox password is required').max(1024),
+});
+export type SshTunnelInput = z.infer<typeof sshTunnelInputSchema>;
+
+export const databaseConnectionInputSchema = z.object({
+  name: z.string().trim().min(1, 'Connection name is required').max(64),
+  type: z.literal('postgresql').default('postgresql'),
+  /** With a jumpbox, this is the database host as seen from the jumpbox. */
+  host: hostSchema,
+  port: z.coerce.number().int('Port must be a whole number').min(1).max(65535).default(5432),
+  database: z.string().trim().regex(PG_DATABASE_RE, 'Invalid database name (letters, digits, _ $ . -; max 63)'),
+  username: z.string().trim().regex(PG_USER_RE, 'Invalid username (letters, digits, _ $ . @ -; max 63)'),
+  password: z.string().min(1, 'Password is required').max(1024),
+  ssl: z.enum(DATABASE_SSL_MODES).default('verify-full'),
+  sshTunnel: sshTunnelInputSchema.nullable().default(null),
+});
+export type DatabaseConnectionInput = z.infer<typeof databaseConnectionInputSchema>;

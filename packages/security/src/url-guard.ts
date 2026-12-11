@@ -45,8 +45,13 @@ const BLOCKED_HOSTNAMES = new Set([
   'instance-data.ec2.internal',
 ]);
 
-function normalizeHostname(hostname: string): string {
+export function normalizeHostname(hostname: string): string {
   return hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+}
+
+/** Well-known cloud metadata hostnames: never reachable, whatever the allowlist says. */
+export function isMetadataHostname(hostname: string): boolean {
+  return BLOCKED_HOSTNAMES.has(normalizeHostname(hostname));
 }
 
 /** Unwraps IPv4-mapped IPv6 (`::ffff:10.0.0.1`) so v4 rules apply. */
@@ -97,7 +102,7 @@ export function assertUrlAllowed(input: string | URL, policy: NetworkPolicy): UR
   }
   if (url.username || url.password) throw new UrlBlockedError('Credentials in URLs are not allowed');
   const host = normalizeHostname(url.hostname);
-  if (BLOCKED_HOSTNAMES.has(host)) throw new UrlBlockedError(`Host ${host} is a cloud metadata endpoint`);
+  if (isMetadataHostname(host)) throw new UrlBlockedError(`Host ${host} is a cloud metadata endpoint`);
   if (!isHostAllowed(host, policy.allowedHosts)) {
     throw new UrlBlockedError(`Host ${host} is not in ALLOWED_HOSTS`);
   }

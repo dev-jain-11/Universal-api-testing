@@ -115,3 +115,11 @@ button.icon { border: 0; background: none; font-size: 18px; line-height: 1; padd
 .curl-box { border: 1px dashed var(--border); border-radius: 8px; padding: 10px; background: #fafbfc; margin: 6px 0; }
 .curl-notice.ok { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; padding: 6px 12px; border-radius: 6px; margin: 6px 0; }
 .curl-notice ul, .error-box ul { margin: 4px 0 2px; padding-left: 18px; }
+.db-status-CONNECTED { background: var(--match-bg); color: var(--match); }
+.db-status-FAILED { background: var(--mismatch-bg); color: var(--mismatch); }
+.db-status-UNTESTED { background: #f3f4f6; color: var(--muted); }
+.field select { font-weight: 400; font-size: 14px; }
+button.danger { color: var(--mismatch); }
+button.danger:hover { background: var(--mismatch-bg); }
+.modal .table th { width: 140px; }
+.jumpbox { border: 1px dashed var(--border); border-radius: 8px; padding: 10px 12px 0; margin: 8px 0; background: #fafbfc; }

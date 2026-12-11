@@ -110,6 +110,8 @@ export const LOG_REDACT_PATHS = [
   'headers.cookie',
   '*.authorization',
   '*.password',
+  '*.connectionString',
+  '*.credentials',
   '*.token',
   '*.secret',
 ];

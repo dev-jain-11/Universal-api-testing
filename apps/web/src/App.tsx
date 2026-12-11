@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useSettings } from './hooks/useSettings';
 import { CollectionPage } from './pages/CollectionPage';
+import { DataSourcesPage } from './pages/DataSourcesPage';
 import { EnvironmentsPage } from './pages/EnvironmentsPage';
 import { ManualPage } from './pages/ManualPage';
 import { ResultsPage } from './pages/ResultsPage';
@@ -8,6 +9,7 @@ import type { Page, ParsedCollectionView } from './types';
 
 const TABS: Array<[Page, string]> = [
   ['environments', 'Environments'],
+  ['data-sources', 'Data Sources'],
   ['manual', 'Manual request'],
   ['collection', 'Postman collection'],
   ['results', 'Results'],
@@ -53,6 +55,7 @@ export function App() {
         )}
         {!settings && !error && <p className="muted">Loading…</p>}
         {settings && page === 'environments' && <EnvironmentsPage settings={settings} onSave={save} />}
+        {settings && page === 'data-sources' && <DataSourcesPage />}
         {settings && page === 'manual' && <ManualPage settings={settings} onExecuted={setExecutionId} />}
         {settings && page === 'collection' && (
           <CollectionPage settings={settings} collection={collection} onCollection={setCollection} onExecutionStarted={showExecution} />

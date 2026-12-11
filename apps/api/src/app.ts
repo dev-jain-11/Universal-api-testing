@@ -2,10 +2,13 @@ import { existsSync } from 'node:fs';
 import Fastify, { type FastifyInstance } from 'fastify';
 import fastifyStatic from '@fastify/static';
 import { HttpExecutor } from '@uatp/request-engine';
-import { LOG_REDACT_PATHS, maskString, type NetworkPolicy } from '@uatp/security';
+import { LOG_REDACT_PATHS, maskString, parseSecretKey, SecretBox, type NetworkPolicy } from '@uatp/security';
 import type { AppConfig } from './config/env.ts';
 import { HttpError } from './http.ts';
 import { registerCollectionRoutes } from './modules/collections/routes.ts';
+import { DatabaseConnectionStore } from './modules/database-connections/connection-store.ts';
+import { PostgresConnectionTester, type PgClientFactory } from './modules/database-connections/postgres-tester.ts';
+import { registerDatabaseConnectionRoutes } from './modules/database-connections/routes.ts';
 import { registerEnvironmentRoutes } from './modules/environments/routes.ts';
 import { SettingsStore, SettingsValidationError } from './modules/environments/settings-store.ts';
 import { ExecutionService, WriteApprovalRequiredError } from './modules/executions/execution-service.ts';
@@ -21,6 +24,10 @@ export interface BuildOptions {
   logger?: false;
   /** Custom log destination (tests). */
   logStream?: { write(msg: string): void };
+  /** Replace the PostgreSQL driver (tests). */
+  pgClientFactory?: PgClientFactory;
+  /** Replace DNS resolution for database hosts (tests). */
+  dbResolver?: (hostname: string) => Promise<string[]>;
 }
 
 export async function buildApp(config: AppConfig, options: BuildOptions = {}): Promise<FastifyInstance> {
@@ -45,6 +52,23 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
   const store = new ExecutionStore(config.MAX_STORED_EXECUTIONS);
   const executions = new ExecutionService({ settings, store, executor, log: app.log });
   app.addHook('onClose', async () => executor.close());
+
+  // Data sources: fail fast on a malformed key; with no key, testing works but saving is disabled.
+  const secretBox = config.DB_CREDENTIALS_KEY ? new SecretBox(parseSecretKey(config.DB_CREDENTIALS_KEY)) : null;
+  if (!secretBox) app.log.warn('DB_CREDENTIALS_KEY is not set: database connections can be tested but not saved');
+  if (config.DB_ALLOWED_HOSTS.length === 0) app.log.warn('DB_ALLOWED_HOSTS is empty: every database connection will be blocked');
+  const dbConnections = new DatabaseConnectionStore({ dataDir: config.DATA_DIR, secretBox, maxConnections: config.MAX_DATABASE_CONNECTIONS, log: app.log });
+  await dbConnections.load();
+  const dbTester = new PostgresConnectionTester({
+    policy: { allowedHosts: config.DB_ALLOWED_HOSTS, allowPrivateNetwork: config.DB_ALLOW_PRIVATE_NETWORK },
+    connectTimeoutMs: config.DB_CONNECT_TIMEOUT_MS,
+    queryTimeoutMs: config.DB_QUERY_TIMEOUT_MS,
+    maxConcurrent: config.DB_MAX_CONCURRENT_TESTS,
+    log: app.log,
+    ...(options.pgClientFactory ? { clientFactory: options.pgClientFactory } : {}),
+    ...(options.dbResolver ? { resolver: options.dbResolver } : {}),
+  });
+  app.addHook('onClose', async () => dbTester.closeAll());
 
   // DNS-rebinding protection: only answer for local / explicitly trusted hostnames.
   const trusted = new Set([...LOCAL_UI_HOSTS, ...config.TRUSTED_UI_HOSTS.map((h) => h.toLowerCase())]);
@@ -74,6 +98,7 @@ export async function buildApp(config: AppConfig, options: BuildOptions = {}): P
   registerExecutionRoutes(app, executions, store);
   registerRequestRoutes(app, executions);
   registerReportRoutes(app, store);
+  registerDatabaseConnectionRoutes(app, dbConnections, dbTester);
 
   if (existsSync(config.WEB_DIST_DIR)) {
     await app.register(fastifyStatic, { root: config.WEB_DIST_DIR, wildcard: false });

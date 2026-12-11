@@ -88,7 +88,13 @@ The API runs TypeScript directly with Node 24's built-in type stripping, so the 
 | `DEFAULT_ENV_{A,B}_{NAME,URL}` | example URLs | Initial environments, used until you save settings in the UI. |
 | `DEFAULT_CONCURRENCY` / `DEFAULT_TIMEOUT_MS` | `5` / `30000` | Initial execution settings. |
 | `LOG_LEVEL` | `info` | Pino log level. |
-| `DATA_DIR` | `./data` | Where `settings.json` is stored (file mode 0600). |
+| `DATA_DIR` | `./data` | Where `settings.json` and `database-connections.json` are stored (file mode 0600). |
+| `DB_CREDENTIALS_KEY` | *(empty)* | 32 random bytes, base64 or hex (`openssl rand -base64 32`), used to encrypt saved database passwords with AES-256-GCM. **If it is empty, connections can be tested but not saved.** If you lose or change it, saved connections must be re-created. |
+| `DB_ALLOWED_HOSTS` | *(empty)* | Comma-separated database hostnames UATP may connect to (`*.example.com` is supported). **If empty, every database connection is blocked.** |
+| `DB_ALLOW_PRIVATE_NETWORK` | `false` | Allows databases in private ranges. It is separate from `ALLOW_PRIVATE_NETWORK` because most databases are on private networks. |
+| `DB_CONNECT_TIMEOUT_MS` / `DB_QUERY_TIMEOUT_MS` | `10000` / `5000` | Connection-test timeouts. A hard overall deadline is enforced as well. |
+| `DB_MAX_CONCURRENT_TESTS` | `3` | Maximum simultaneous connection tests. Extra tests get `429`. |
+| `MAX_DATABASE_CONNECTIONS` | `50` | Maximum number of saved connection configurations. |
 
 ## How requests are built
 
@@ -141,6 +147,23 @@ UATP is meant to be pointed at financial and lending APIs, so it is conservative
   - PAN, Aadhaar, mobile numbers, email, account numbers and DOB are partially masked.
   - JWTs and bearer tokens are masked wherever they appear in text.
 - **Secrets.** Secret environment headers are write-only through the API. The Pino logger redacts auth headers and never logs request headers or bodies.
+- **Database credentials (Data Sources):**
+  - Passwords are encrypted with AES-256-GCM before they are written to disk. The connection id is bound as associated data, so a ciphertext cannot be moved to another record.
+  - The key exists only in `DB_CREDENTIALS_KEY`.
+  - No API returns a password or its ciphertext.
+  - Raw PostgreSQL and socket errors are mapped to a fixed set of messages, and only error *codes* are logged.
+- **Database connections.**
+  - Hosts must match `DB_ALLOWED_HOSTS`.
+  - DNS is resolved once and every address is checked. UATP then connects to the checked IP (which defeats DNS rebinding) and verifies TLS against the original hostname in `verify-full` mode.
+  - Each test opens one short-lived connection, runs `SELECT current_setting('server_version')`, and always closes it. Timeouts apply, concurrency is capped, no pools are kept, and nothing stays idle.
+  - Deleting a configuration ends any test still in flight for it.
+- **SSH jumpbox (bastion), optional, password login.**
+  - When it is enabled, UATP opens an SSH tunnel for each test and closes it afterwards. The jumpbox resolves and reaches the database, so the database host may be private.
+  - The jumpbox host must match `DB_ALLOWED_HOSTS` (and needs `DB_ALLOW_PRIVATE_NETWORK=true` if it has a private IP).
+  - The database host must also match `DB_ALLOWED_HOSTS`. Metadata and reserved addresses are always refused.
+  - The jumpbox password is encrypted like the database password.
+  - The jumpbox host key (`SHA256:…`) is pinned on the first successful connection; if it later changes, connections are refused as a possible man-in-the-middle.
+  - Keyboard-interactive password prompts are supported.
 - **Local UI hardening.** The API binds to `127.0.0.1`, checks the `Host` header (protecting against DNS rebinding), accepts only JSON (which blocks cross-site form posts) and sends `nosniff`, `DENY` framing and `no-referrer` headers.
 
 > ⚠ `data/settings.json` stores secret header values in plain text with owner-only permissions (0600). Do not commit it; it is already in `.gitignore`. There is no user authentication in V1, so do not expose the server beyond localhost.
@@ -153,6 +176,7 @@ apps/
     config/env.ts               Zod-validated environment
     modules/
       environments/             settings store (persisted, secrets write-only) + routes
+      database-connections/     Data Sources: PostgreSQL tester, encrypted connection store, routes
       collections/              Postman parse endpoint (never executes)
       requests/                 manual compare (synchronous)
       executions/               orchestration service, request preparation, in-memory store
@@ -163,7 +187,7 @@ apps/
     services/ hooks/ types/     API client, form ↔ model mapping, view helpers
 packages/
   core/                         shared types (browser-safe `@uatp/core/types`) + Zod schemas
-  security/                     SSRF guard, masking, write-request policy
+  security/                     SSRF guard, masking, write-request policy, AES-256-GCM secret box
   collection-parser/            Postman v2.1 parser, variable resolution
   request-engine/               URL builder, Undici executor, concurrency pool
   comparison-engine/            JSON diff, path patterns, response comparison
@@ -187,6 +211,11 @@ Route handlers only validate input and delegate. The business logic lives in the
 | `POST` | `/api/executions` | Start a run (`202`). Returns `422` with `issues` if writes are not approved. |
 | `GET` | `/api/executions` · `/api/executions/:id` | List runs, or poll one run |
 | `GET` | `/api/executions/:id/report.json` · `report.html` | Download a report |
+| `POST` | `/api/database-connections/test` | Test unsaved PostgreSQL details. Returns `{ success, serverVersion, durationMs, message, errorCode, testedAt, sshHostKeyFingerprint }`. Optional `sshTunnel: { host, port, username, password }`. Returns `403` if the host is not allowed and `429` if too many tests are running. |
+| `POST` | `/api/database-connections` | Validate, test and save (`201`, `{ connection, test }`). Returns `409` for a duplicate name and `503` without `DB_CREDENTIALS_KEY`. |
+| `GET` | `/api/database-connections` · `/api/database-connections/:id` | List saved connections, or get one (never includes the password) |
+| `POST` | `/api/database-connections/:id/test` | Test a saved connection again and update its status |
+| `DELETE` | `/api/database-connections/:id` | Delete a saved connection (`204`) |
 
 ## Known V1 limitations
 

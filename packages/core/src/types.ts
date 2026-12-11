@@ -228,3 +228,59 @@ export interface ParsedCollection {
   variables: Record<string, string>;
   warnings: string[];
 }
+
+// ---- Data sources (database connections) ----
+
+export const DATABASE_TYPES = ['postgresql'] as const;
+export type DatabaseType = (typeof DATABASE_TYPES)[number];
+
+/**
+ * - `disable`: plaintext (only for local/dev databases).
+ * - `require`: TLS, server certificate NOT verified.
+ * - `verify-full`: TLS, certificate chain and hostname verified (recommended).
+ */
+export const DATABASE_SSL_MODES = ['disable', 'require', 'verify-full'] as const;
+export type DatabaseSslMode = (typeof DATABASE_SSL_MODES)[number];
+
+export type DatabaseConnectionStatus = 'CONNECTED' | 'FAILED' | 'UNTESTED';
+
+export interface DatabaseConnectionTestResult {
+  success: boolean;
+  /** Short server version, e.g. "PostgreSQL 16.4", when successful. */
+  serverVersion: string | null;
+  durationMs: number;
+  /** Safe, user-facing message. Never contains credentials or raw driver errors. */
+  message: string;
+  /** Stable failure category for the UI, e.g. AUTH_FAILED, TIMEOUT, SSH_AUTH_FAILED. */
+  errorCode: string | null;
+  testedAt: string;
+  /** SSH host key presented by the jumpbox (`SHA256:...`), when a jumpbox was used. */
+  sshHostKeyFingerprint: string | null;
+}
+
+/** Jumpbox details as returned by the API: never includes the SSH password. */
+export interface PublicSshTunnel {
+  host: string;
+  port: number;
+  username: string;
+  /** Host key pinned when the connection was saved; later connections must present the same key. */
+  hostKeyFingerprint: string | null;
+}
+
+/** A saved connection as returned by the API: never includes the password or its ciphertext. */
+export interface PublicDatabaseConnection {
+  id: string;
+  name: string;
+  type: DatabaseType;
+  host: string;
+  port: number;
+  database: string;
+  username: string;
+  sslMode: DatabaseSslMode;
+  /** Set when the database is reached through an SSH jumpbox. */
+  sshTunnel: PublicSshTunnel | null;
+  status: DatabaseConnectionStatus;
+  lastTest: DatabaseConnectionTestResult | null;
+  createdAt: string;
+  updatedAt: string;
+}

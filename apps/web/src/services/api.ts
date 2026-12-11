@@ -1,9 +1,12 @@
 import type {
   ApiRequestSpec,
+  DatabaseConnectionInput,
+  DatabaseConnectionTestResult,
   Execution,
   ExecutionListItem,
   ParsedCollectionView,
   PublicAppSettings,
+  PublicDatabaseConnection,
   SettingsInput,
   WriteApprovalIssue,
 } from '../types';
@@ -59,4 +62,19 @@ export const api = {
   listExecutions: () => call<ExecutionListItem[]>('/api/executions'),
   getExecution: (id: string) => call<Execution>(`/api/executions/${encodeURIComponent(id)}`),
   reportUrl: (id: string, format: 'json' | 'html') => `/api/executions/${encodeURIComponent(id)}/report.${format}`,
+
+  testDatabaseConnection: (input: DatabaseConnectionInput) =>
+    call<DatabaseConnectionTestResult>('/api/database-connections/test', { method: 'POST', body: JSON.stringify(input) }),
+  saveDatabaseConnection: (input: DatabaseConnectionInput) =>
+    call<{ connection: PublicDatabaseConnection; test: DatabaseConnectionTestResult }>('/api/database-connections', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  listDatabaseConnections: () => call<PublicDatabaseConnection[]>('/api/database-connections'),
+  getDatabaseConnection: (id: string) => call<PublicDatabaseConnection>(`/api/database-connections/${encodeURIComponent(id)}`),
+  retestDatabaseConnection: (id: string) =>
+    call<{ connection: PublicDatabaseConnection; test: DatabaseConnectionTestResult }>(`/api/database-connections/${encodeURIComponent(id)}/test`, {
+      method: 'POST',
+    }),
+  deleteDatabaseConnection: (id: string) => call<null>(`/api/database-connections/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };

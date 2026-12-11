@@ -16,6 +16,8 @@
     "@uatp/request-engine": "*",
     "@uatp/security": "*",
     "fastify": "^5.12.8",
+    "pg": "^8.23.1",
+    "ssh2": "^1.17.0",
     "undici": "^8.14.1",
     "zod": "^4.6.7"
   }
